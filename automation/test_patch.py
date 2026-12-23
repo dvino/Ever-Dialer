@@ -65,6 +65,19 @@ def cases_for(source: Path) -> type[unittest.TestCase]:
             )
             self.assertEqual(original.split("package ", 1)[0], result.split("package ", 1)[0])
 
+        def test_standalone_mode_preserves_original_guards(self) -> None:
+            result = patch.patch_text(original)
+            guard = "if (currentStandaloneMode != StandaloneAppMode.NONE) return@LaunchedEffect"
+            self.assertEqual(result.count(guard), original.count(guard))
+            # Both launch effects must still return before setup/bookkeeping.
+            for effect, following in (
+                ("LaunchedEffect(showPlayPermissionsPage) {", "if (showPlayPermissionsPage)"),
+                ("LaunchedEffect(Unit) {", "val openCount ="),
+            ):
+                candidate = effect + "\n                    " + guard + "\n                    " + following
+                if guard in original:
+                    self.assertIn(candidate, result)
+
         def test_new_upstream_behavior_fails_before_any_write(self) -> None:
             with tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)

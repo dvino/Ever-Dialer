@@ -76,6 +76,8 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             'platforms;android-36' 'build-tools;36.0.0'
+      - name: Verify the patch on the exact upstream release
+        run: python3 automation/test_patch.py --source upstream
       - name: Remove only the two automatic promotional screens
         run: python3 automation/releases.py prepare --source upstream --output out
       - name: Build with the original upstream release configuration

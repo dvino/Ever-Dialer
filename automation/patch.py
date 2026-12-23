@@ -3,7 +3,7 @@
 
 Only MainActivity.kt is changed. Build settings, signing, versions, updater URLs,
 manual donation links and the reusable dialog components remain upstream code.
-Recognized promotional sections are from v16.0.0 and upstream main on 2026-12-14.
+Recognized promotional sections are from v16.0.0, v17.0.0 and upstream main on 2026-12-14.
 If upstream changes their logic, fail before writing anything for manual review.
 """
 
@@ -29,10 +29,12 @@ KNOWN_SECTIONS = {
     "launch": {
         "73bc5e4b9b1ba9e36f36e21d0e7f6c87a48e01d22c0ec217b3bef9e11916df4b",
         "77e418ea25a544578572b95911b5b7c5bf0297db107493643f853780123b5c7b",
+        "0a6166ffad39fe2f12841d35144eef4484172661b84ca49bb4c84f9bb8b0dcc4",
     },
     "schedule": {
         "f65c1149005057cb36cb4eedf3b74ed39a68a5cd15ddb33d5467d5a23900b956",
         "f216d3439bbc46a3ce67f737bf41d7fba57e2b415a0bcbddabdca105a7a6b01a",
+        "f546e8069489b81fcc5be90be4958cdebf2d044318ba807eb921a9253a289132",
     },
     "render": {
         "5cc479aca4bbfb29353f395e29c1857a6fc6b24c5c7a0bc1c7940727c0fd69e6",
@@ -142,6 +144,21 @@ def patch_text(text: str) -> str:
             prefs.setString(PreferenceManager.KEY_LAST_APP_VERSION, APP_VERSION)
         }
     """, indent)
+
+    # v17 adds standalone Contacts/SMS modes. Retain the original early
+    # returns in both reviewed sections, rather than running dialer onboarding
+    # or version bookkeeping when opening an independent Contacts/SMS task.
+    standalone_guard = "if (currentStandaloneMode != StandaloneAppMode.NONE) return@LaunchedEffect"
+    for start, end, effect, replacement_name in (
+        (launch.start(), launch_end.start(), "LaunchedEffect(showPlayPermissionsPage) {", "launch"),
+        (schedule.start(), schedule_end.start(), "LaunchedEffect(Unit) {", "schedule"),
+    ):
+        if any(line.strip() == standalone_guard for line in text[start:end].splitlines()):
+            insertion = effect + "\n" + indent + "    " + standalone_guard
+            if replacement_name == "launch":
+                launch_replacement = launch_replacement.replace(effect, insertion, 1)
+            else:
+                schedule_replacement = schedule_replacement.replace(effect, insertion, 1)
 
     replacements = [
         (launch.start(), launch_end.start(), launch_replacement),
