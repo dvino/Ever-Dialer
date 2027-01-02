@@ -1,0 +1,1157 @@
+diff --git a/app/src/main/java/com/coolappstore/everdialer/by/svhp/controller/FloatingCallService.kt b/app/src/main/java/com/coolappstore/everdialer/by/svhp/controller/FloatingCallService.kt
+index d0a4424..35e59c1 100644
+--- a/app/src/main/java/com/coolappstore/everdialer/by/svhp/controller/FloatingCallService.kt
++++ b/app/src/main/java/com/coolappstore/everdialer/by/svhp/controller/FloatingCallService.kt
+@@ -533,7 +533,7 @@ class FloatingCallService : Service() {
+                         // Row 1: Speaker · Mute · Notes
+                         Row(
+                             modifier              = Modifier.fillMaxWidth(),
+-                            horizontalArrangement = Arrangement.SpaceEvenly,
++                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                             verticalAlignment     = Alignment.Top
+                         ) {
+                             SheetAction(0,
+@@ -541,7 +541,7 @@ class FloatingCallService : Service() {
+                                 if (isSpeaker) "Earpiece" else "Speaker",
+                                 if (isSpeaker) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                 if (isSpeaker) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+-                                isLandscape = isLandscape
++                                isLandscape = isLandscape, modifier = Modifier.weight(1f)
+                             ) { onAction(MenuAction.Speaker(if (isSpeaker) CallAudioState.ROUTE_EARPIECE else CallAudioState.ROUTE_SPEAKER)) }
+ 
+                             SheetAction(1,
+@@ -549,14 +549,14 @@ class FloatingCallService : Service() {
+                                 if (isMuted) "Unmute" else "Mute",
+                                 if (isMuted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                                 if (isMuted) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+-                                isLandscape = isLandscape
++                                isLandscape = isLandscape, modifier = Modifier.weight(1f)
+                             ) { onAction(MenuAction.Mute(!isMuted)) }
+ 
+                             SheetAction(2,
+                                 Icons.Default.Note, "Notes",
+                                 MaterialTheme.colorScheme.onTertiaryContainer,
+                                 MaterialTheme.colorScheme.tertiaryContainer,
+-                                isLandscape = isLandscape
++                                isLandscape = isLandscape, modifier = Modifier.weight(1f)
+                             ) { onAction(MenuAction.Notes(context, contactName, phoneNumber)) }
+                         }
+ 
+@@ -565,7 +565,7 @@ class FloatingCallService : Service() {
+                         // Row 2: Back to call · Close Floating Circle · Hangup
+                         Row(
+                             modifier              = Modifier.fillMaxWidth(),
+-                            horizontalArrangement = Arrangement.SpaceEvenly,
++                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                             verticalAlignment     = Alignment.Top
+                         ) {
+                             if (isRinging) {
+@@ -573,14 +573,14 @@ class FloatingCallService : Service() {
+                                     Icons.Default.Call, "Answer Call",
+                                     Color.White,
+                                     Color(0xFF2E7D32),
+-                                    isLandscape = isLandscape
++                                    isLandscape = isLandscape, modifier = Modifier.weight(1f)
+                                 ) { onAction(MenuAction.AnswerCall(context)) }
+                             } else {
+                                 SheetAction(3,
+                                     Icons.Default.Phone, "Back to call",
+                                     MaterialTheme.colorScheme.onPrimaryContainer,
+                                     MaterialTheme.colorScheme.primaryContainer,
+-                                    isLandscape = isLandscape
++                                    isLandscape = isLandscape, modifier = Modifier.weight(1f)
+                                 ) { onAction(MenuAction.BackToCall(context)) }
+                             }
+ 
+@@ -588,10 +588,10 @@ class FloatingCallService : Service() {
+                                 Icons.Default.Close, if (isLandscape) "Close" else "Close Floating Circle",
+                                 MaterialTheme.colorScheme.onSurfaceVariant,
+                                 MaterialTheme.colorScheme.surfaceContainerHighest,
+-                                isLandscape = isLandscape
++                                isLandscape = isLandscape, modifier = Modifier.weight(1f)
+                             ) { onAction(MenuAction.Close) }
+ 
+-                            HangupSheetAction(5, isLandscape = isLandscape) { onAction(MenuAction.Hangup) }
++                            HangupSheetAction(5, isLandscape = isLandscape, modifier = Modifier.weight(1f)) { onAction(MenuAction.Hangup) }
+                         }
+ 
+                         Spacer(Modifier.height(if (isLandscape) 8.dp else 16.dp))
+@@ -613,6 +613,7 @@ class FloatingCallService : Service() {
+         tint: Color,
+         bgColor: Color,
+         isLandscape: Boolean = false,
++        modifier: Modifier = Modifier,
+         onClick: () -> Unit
+     ) {
+         var entered by remember { mutableStateOf(false) }
+@@ -636,8 +637,7 @@ class FloatingCallService : Service() {
+         )
+ 
+         Column(
+-            modifier = Modifier
+-                .width(if (isLandscape) 64.dp else 80.dp)
++            modifier = modifier
+                 .graphicsLayer(scaleX = eScale * pScale, scaleY = eScale * pScale, alpha = eAlpha),
+             horizontalAlignment = Alignment.CenterHorizontally,
+             verticalArrangement = Arrangement.spacedBy(if (isLandscape) 3.dp else 6.dp)
+@@ -660,7 +660,8 @@ class FloatingCallService : Service() {
+                 style     = MaterialTheme.typography.labelSmall.copy(fontSize = if (isLandscape) 10.sp else 11.sp),
+                 color     = MaterialTheme.colorScheme.onSurfaceVariant,
+                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+-                maxLines  = if (isLandscape) 1 else 2,
++                minLines  = 2,
++                maxLines  = 2,
+                 overflow  = TextOverflow.Ellipsis,
+                 modifier  = Modifier.fillMaxWidth()
+             )
+@@ -668,7 +669,7 @@ class FloatingCallService : Service() {
+     }
+ 
+     @Composable
+-    private fun HangupSheetAction(index: Int, isLandscape: Boolean = false, onClick: () -> Unit) {
++    private fun HangupSheetAction(index: Int, isLandscape: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
+         var entered by remember { mutableStateOf(false) }
+         LaunchedEffect(Unit) { delay(100L + index * 55L); entered = true }
+         val eScale by animateFloatAsState(
+@@ -690,8 +691,7 @@ class FloatingCallService : Service() {
+         )
+ 
+         Column(
+-            modifier = Modifier
+-                .width(if (isLandscape) 64.dp else 80.dp)
++            modifier = modifier
+                 .graphicsLayer(scaleX = eScale * pScale, scaleY = eScale * pScale, alpha = eAlpha),
+             horizontalAlignment = Alignment.CenterHorizontally,
+             verticalArrangement = Arrangement.spacedBy(if (isLandscape) 3.dp else 6.dp)
+@@ -714,6 +714,9 @@ class FloatingCallService : Service() {
+                 style     = MaterialTheme.typography.labelSmall.copy(fontSize = if (isLandscape) 10.sp else 11.sp),
+                 color     = MaterialTheme.colorScheme.onSurfaceVariant,
+                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
++                minLines  = 2,
++                maxLines  = 2,
++                overflow  = TextOverflow.Ellipsis,
+                 modifier  = Modifier.fillMaxWidth()
+             )
+         }
+diff --git a/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/components/AdaptiveCallLayoutPolicy.kt b/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/components/AdaptiveCallLayoutPolicy.kt
+new file mode 100644
+index 0000000..5659e9c
+--- /dev/null
++++ b/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/components/AdaptiveCallLayoutPolicy.kt
+@@ -0,0 +1,15 @@
++package com.coolappstore.everdialer.by.svhp.view.components
++
++/** Geometry independent of translated string length or the device's pixel density. */
++internal object AdaptiveCallLayoutPolicy {
++    fun columns(widthDp: Float, elementScale: Float, fontScale: Float): Int {
++        val minCell = maxOf(84f, 68f * elementScale + 12f, 84f * fontScale)
++        return (widthDp / minCell).toInt().coerceIn(1, 3)
++    }
++
++    fun shouldStack(widthDp: Float, fontScale: Float, minimumWidthDp: Float): Boolean =
++        widthDp < minimumWidthDp * fontScale
++
++    fun horizontalTravel(trackWidthPx: Float, handleWidthPx: Float, edgeGapPx: Float): Float =
++        ((trackWidthPx - handleWidthPx) / 2f - edgeGapPx).coerceAtLeast(0f)
++}
+diff --git a/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/components/ClassicSwipeToAnswer.kt b/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/components/ClassicSwipeToAnswer.kt
+index 3ea703d..a2d6f9d 100644
+--- a/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/components/ClassicSwipeToAnswer.kt
++++ b/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/components/ClassicSwipeToAnswer.kt
+@@ -82,49 +82,7 @@ fun ClassicSwipeToAnswer(
+         verticalArrangement = Arrangement.spacedBy(if (isLandscape) 12.dp else 20.dp)
+     ) {
+         val pillShape = rivoScaledPillShape()
+-        // Centered Quick Action Pills (Message, and optional Mute ringer)
+-        Row(
+-            modifier = Modifier.fillMaxWidth(),
+-            horizontalArrangement = Arrangement.Center,
+-            verticalAlignment = Alignment.CenterVertically
+-        ) {
+-            // Message quick-reply pill
+-            Surface(
+-                onClick = onMessage,
+-                shape = pillShape,
+-                color = bgColor,
+-                modifier = Modifier.height(45.dp).width(if (showMuteButton) 130.dp else 140.dp)
+-            ) {
+-                Row(
+-                    verticalAlignment = Alignment.CenterVertically,
+-                    horizontalArrangement = Arrangement.Center
+-                ) {
+-                    Icon(Icons.Default.ChatBubble, null, tint = labelColor, modifier = Modifier.size(18.dp))
+-                    Spacer(Modifier.width(8.dp))
+-                    Text(com.coolappstore.everdialer.by.svhp.controller.util.tr("Message"), color = labelColor, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+-                }
+-            }
+-
+-            if (showMuteButton) {
+-                Spacer(Modifier.width(16.dp))
+-                // Mute ringer pill
+-                Surface(
+-                    onClick = onMute,
+-                    shape = pillShape,
+-                    color = bgColor,
+-                    modifier = Modifier.height(45.dp).width(130.dp)
+-                ) {
+-                    Row(
+-                        verticalAlignment = Alignment.CenterVertically,
+-                        horizontalArrangement = Arrangement.Center
+-                    ) {
+-                        Icon(Icons.Default.VolumeOff, null, tint = labelColor, modifier = Modifier.size(18.dp))
+-                        Spacer(Modifier.width(8.dp))
+-                        Text(com.coolappstore.everdialer.by.svhp.controller.util.tr("Mute"), color = labelColor, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+-                    }
+-                }
+-            }
+-        }
++        AdaptiveQuickPillsRow(onMessage, onMute, showMuteButton, labelColor, bgColor)
+ 
+         // Vertical Swipe Gesture Area
+         val dragFraction = if (maxDragY > 0f) (offsetY.value / maxDragY).coerceIn(-1f, 1f) else 0f
+@@ -192,7 +150,9 @@ fun ClassicSwipeToAnswer(
+                 Text(
+                     text = com.coolappstore.everdialer.by.svhp.controller.util.tr("Swipe up to answer"),
+                     color = labelColor,
+-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
++                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
++                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
++                    modifier = Modifier.padding(horizontal = 12.dp)
+                 )
+             }
+ 
+@@ -208,7 +168,9 @@ fun ClassicSwipeToAnswer(
+                 Text(
+                     text = com.coolappstore.everdialer.by.svhp.controller.util.tr("Swipe down to decline"),
+                     color = labelColor,
+-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
++                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
++                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
++                    modifier = Modifier.padding(horizontal = 12.dp)
+                 )
+                 Icon(
+                     Icons.Default.KeyboardArrowDown,
+diff --git a/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/components/ExtraAnswerStyles.kt b/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/components/ExtraAnswerStyles.kt
+index d21effa..ffd848d 100644
+--- a/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/components/ExtraAnswerStyles.kt
++++ b/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/components/ExtraAnswerStyles.kt
+@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.lerp
+ import androidx.compose.ui.input.pointer.pointerInput
++import androidx.compose.ui.layout.onSizeChanged
+ import androidx.compose.ui.platform.LocalConfiguration
+ import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.platform.LocalLayoutDirection
+@@ -36,56 +37,87 @@ import kotlinx.coroutines.launch
+ import kotlin.math.roundToInt
+ import kotlin.math.sqrt
+ 
++// Same adaptive quick actions on every answer style. Width and font scale decide
++// whether to use equal columns or stack; text is allowed to wrap, never pushes its neighbour.
+ @Composable
+-private fun ExtraQuickPillsRow(
++internal fun AdaptiveQuickPillsRow(
+     onMessage: () -> Unit,
+     onMute: () -> Unit,
+     showMuteButton: Boolean,
+     labelColor: Color,
+     bgColor: Color
+ ) {
+-    val pillShape = rivoScaledPillShape()
+-    Row(
+-        modifier = Modifier.fillMaxWidth(),
+-        horizontalArrangement = Arrangement.Center,
+-        verticalAlignment = Alignment.CenterVertically
++    AdaptiveAnswerPills(
++        first = { modifier -> AdaptiveAnswerPill(Icons.Default.ChatBubble, tr("Message"), bgColor, labelColor, modifier, onClick = onMessage) },
++        second = if (showMuteButton) {
++            { modifier -> AdaptiveAnswerPill(Icons.Default.VolumeOff, tr("Mute"), bgColor, labelColor, modifier, onClick = onMute) }
++        } else null
++    )
++}
++
++@Composable
++private fun AdaptiveAnswerPills(
++    first: @Composable (Modifier) -> Unit,
++    second: (@Composable (Modifier) -> Unit)?
++) {
++    BoxWithConstraints(
++        Modifier.fillMaxWidth().padding(horizontal = 12.dp),
++        contentAlignment = Alignment.Center
+     ) {
+-        Surface(
+-            onClick = onMessage,
+-            shape = pillShape,
+-            color = bgColor,
+-            modifier = Modifier.height(45.dp).width(if (showMuteButton) 130.dp else 140.dp)
+-        ) {
+-            Row(
+-                verticalAlignment = Alignment.CenterVertically,
+-                horizontalArrangement = Arrangement.Center
++        val stack = second != null && AdaptiveCallLayoutPolicy.shouldStack(maxWidth.value, LocalDensity.current.fontScale, 256f)
++        if (second == null || stack) {
++            Column(
++                Modifier.widthIn(max = if (second == null) 240.dp else 320.dp).fillMaxWidth(),
++                verticalArrangement = Arrangement.spacedBy(8.dp),
++                horizontalAlignment = Alignment.CenterHorizontally
+             ) {
+-                Icon(Icons.Default.ChatBubble, null, tint = labelColor, modifier = Modifier.size(18.dp))
+-                Spacer(Modifier.width(8.dp))
+-                Text(tr("Message"), color = labelColor, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
++                first(Modifier.fillMaxWidth())
++                second?.invoke(Modifier.fillMaxWidth())
+             }
+-        }
+-        if (showMuteButton) {
+-            Spacer(Modifier.width(12.dp))
+-            Surface(
+-                onClick = onMute,
+-                shape = pillShape,
+-                color = bgColor,
+-                modifier = Modifier.height(45.dp).width(110.dp)
++        } else {
++            Row(
++                Modifier.widthIn(max = 400.dp).fillMaxWidth().height(IntrinsicSize.Min),
++                horizontalArrangement = Arrangement.spacedBy(8.dp),
++                verticalAlignment = Alignment.CenterVertically
+             ) {
+-                Row(
+-                    verticalAlignment = Alignment.CenterVertically,
+-                    horizontalArrangement = Arrangement.Center
+-                ) {
+-                    Icon(Icons.Default.VolumeOff, null, tint = labelColor, modifier = Modifier.size(18.dp))
+-                    Spacer(Modifier.width(6.dp))
+-                    Text(tr("Mute"), color = labelColor, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+-                }
++                first(Modifier.weight(1f).fillMaxHeight())
++                second(Modifier.weight(1f).fillMaxHeight())
+             }
+         }
+     }
+ }
+ 
++@Composable
++private fun AdaptiveAnswerPill(
++    icon: androidx.compose.ui.graphics.vector.ImageVector,
++    label: String,
++    bgColor: Color,
++    labelColor: Color,
++    modifier: Modifier,
++    minHeight: androidx.compose.ui.unit.Dp = 48.dp,
++    iconSize: androidx.compose.ui.unit.Dp = 20.dp,
++    onClick: () -> Unit
++) {
++    Surface(
++        onClick = onClick, shape = rivoScaledPillShape(), color = bgColor,
++        modifier = modifier.heightIn(min = minHeight)
++    ) {
++        Row(
++            Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
++            horizontalArrangement = Arrangement.Center,
++            verticalAlignment = Alignment.CenterVertically
++        ) {
++            Icon(icon, null, tint = labelColor, modifier = Modifier.size(iconSize))
++            Spacer(Modifier.width(6.dp))
++            Text(label, modifier = Modifier.weight(1f, fill = false),
++                color = labelColor, style = MaterialTheme.typography.labelLarge,
++                fontWeight = FontWeight.Bold,
++                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
++                maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
++        }
++    }
++}
++
+ private fun answerColumnModifier(isLandscape: Boolean): Modifier =
+     Modifier.fillMaxWidth().padding(bottom = if (isLandscape) 8.dp else 90.dp)
+ 
+@@ -108,7 +140,8 @@ fun IosSlideToAnswer(
+     val declineBtnColor = Color(0xFFFF3B30)
+     val trackWidth = 300.dp
+     val handleSize = 62.dp
+-    val maxOffsetPx = with(density) { (trackWidth - handleSize - 12.dp).toPx() }
++    var trackWidthPx by remember { mutableFloatStateOf(0f) }
++    val maxOffsetPx = (trackWidthPx - with(density) { (handleSize + 12.dp).toPx() }).coerceAtLeast(0f)
+     val offsetX = remember { Animatable(0f) }
+     var answered by remember { mutableStateOf(false) }
+ 
+@@ -116,15 +149,16 @@ fun IosSlideToAnswer(
+         modifier = answerColumnModifier(isLandscape),
+         horizontalAlignment = Alignment.CenterHorizontally
+     ) {
+-        ExtraQuickPillsRow(onMessage, onMute, showMuteButton, labelColor, bgColor)
++        AdaptiveQuickPillsRow(onMessage, onMute, showMuteButton, labelColor, bgColor)
+         Spacer(Modifier.height(if (isLandscape) 12.dp else 20.dp))
+ 
+         // Track is physical (slide toward the end), keep it LTR in RTL locales.
+         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+             Box(
+                 modifier = Modifier
+-                    .width(trackWidth)
+-                    .height(74.dp)
++                    .widthIn(max = trackWidth).fillMaxWidth(0.94f)
++                    .heightIn(min = 74.dp)
++                    .onSizeChanged { trackWidthPx = it.width.toFloat() }
+                     .clip(rivoScaledPillShape())
+                     .background(bgColor),
+                 contentAlignment = Alignment.CenterStart
+@@ -136,6 +170,9 @@ fun IosSlideToAnswer(
+                 ) {
+                     Text(
+                         tr("Slide to answer"),
++                        modifier = Modifier.weight(1f, fill = false),
++                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
++                        maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                         color = labelColor,
+                         style = MaterialTheme.typography.titleMedium,
+                         fontWeight = FontWeight.SemiBold
+@@ -154,7 +191,7 @@ fun IosSlideToAnswer(
+                             detectHorizontalDragGestures(
+                                 onDragEnd = {
+                                     if (!answered) {
+-                                        if (offsetX.value > maxOffsetPx * 0.72f && !isPocketBlocked()) {
++                                        if (maxOffsetPx > 0f && offsetX.value > maxOffsetPx * 0.72f && !isPocketBlocked()) {
+                                             answered = true
+                                             scope.launch { offsetX.animateTo(maxOffsetPx, spring(stiffness = Spring.StiffnessMedium)) }
+                                             onAnswer()
+@@ -223,16 +260,16 @@ fun DirectButtonsAnswer(
+         horizontalAlignment = Alignment.CenterHorizontally,
+         verticalArrangement = Arrangement.spacedBy(if (isLandscape) 12.dp else 24.dp)
+     ) {
+-        ExtraQuickPillsRow(onMessage, onMute, showMuteButton, labelColor, bgColor)
++        AdaptiveQuickPillsRow(onMessage, onMute, showMuteButton, labelColor, bgColor)
+         Row(
+-            modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp),
+-            horizontalArrangement = Arrangement.SpaceBetween,
+-            verticalAlignment = Alignment.CenterVertically
++            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
++            horizontalArrangement = Arrangement.spacedBy(12.dp),
++            verticalAlignment = Alignment.Top
+         ) {
+             @Composable
+-            fun BigButton(isAnswer: Boolean) {
++            fun BigButton(isAnswer: Boolean, modifier: Modifier) {
+                 val color = if (isAnswer) answerBtnColor else declineBtnColor
+-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
++                Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+                     Surface(
+                         onClick = { if (!isPocketBlocked()) if (isAnswer) onAnswer() else onDecline() },
+                         shape = CircleShape,
+@@ -251,14 +288,16 @@ fun DirectButtonsAnswer(
+                     Spacer(Modifier.height(8.dp))
+                     Text(
+                         tr(if (isAnswer) "Answer" else "Decline"),
++                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
++                        maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                         color = labelColor,
+                         style = MaterialTheme.typography.titleMedium,
+                         fontWeight = FontWeight.Bold
+                     )
+                 }
+             }
+-            BigButton(isAnswer = false)
+-            BigButton(isAnswer = true)
++            BigButton(isAnswer = false, modifier = Modifier.weight(1f))
++            BigButton(isAnswer = true, modifier = Modifier.weight(1f))
+         }
+     }
+ }
+@@ -297,7 +336,7 @@ fun DiagonalSwipeToAnswer(
+         modifier = answerColumnModifier(isLandscape),
+         horizontalAlignment = Alignment.CenterHorizontally
+     ) {
+-        ExtraQuickPillsRow(onMessage, onMute, showMuteButton, labelColor, bgColor)
++        AdaptiveQuickPillsRow(onMessage, onMute, showMuteButton, labelColor, bgColor)
+         Spacer(Modifier.height(if (isLandscape) 12.dp else 20.dp))
+ 
+         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+@@ -375,6 +414,8 @@ fun DiagonalSwipeToAnswer(
+         Spacer(Modifier.height(if (isLandscape) 12.dp else 20.dp))
+         Text(
+             tr("Swipe diagonally to answer or decline"),
++            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
++            modifier = Modifier.padding(horizontal = 12.dp),
+             color = labelColor,
+             style = MaterialTheme.typography.labelLarge,
+             fontWeight = FontWeight.SemiBold
+@@ -397,64 +438,21 @@ fun DirectNamedButtonsAnswer(
+     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+     val answerBtnColor = Color(0xFF34C759)
+     val declineBtnColor = Color(0xFFFF3B30)
+-    val pillShape = rivoScaledPillShape()
+     Column(
+         modifier = answerColumnModifier(isLandscape),
+         horizontalAlignment = Alignment.CenterHorizontally,
+         verticalArrangement = Arrangement.spacedBy(if (isLandscape) 12.dp else 24.dp)
+     ) {
+-        ExtraQuickPillsRow(onMessage, onMute, showMuteButton, labelColor, bgColor)
+-        Row(
+-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+-            verticalAlignment = Alignment.CenterVertically
+-        ) {
+-            Surface(
+-                onClick = { if (!isPocketBlocked()) onDecline() },
+-                shape = pillShape,
+-                color = declineBtnColor,
+-                shadowElevation = 8.dp,
+-                modifier = Modifier.weight(1f).height(64.dp)
+-            ) {
+-                Row(
+-                    verticalAlignment = Alignment.CenterVertically,
+-                    horizontalArrangement = Arrangement.Center,
+-                    modifier = Modifier.padding(horizontal = 12.dp)
+-                ) {
+-                    Icon(Icons.Default.CallEnd, null, tint = Color.White, modifier = Modifier.size(24.dp))
+-                    Spacer(Modifier.width(8.dp))
+-                    Text(
+-                        tr("Decline"),
+-                        color = Color.White,
+-                        style = MaterialTheme.typography.titleMedium,
+-                        fontWeight = FontWeight.Bold,
+-                        maxLines = 1
+-                    )
+-                }
++        AdaptiveQuickPillsRow(onMessage, onMute, showMuteButton, labelColor, bgColor)
++        AdaptiveAnswerPills(
++            first = { modifier ->
++                AdaptiveAnswerPill(Icons.Default.CallEnd, tr("Decline"), declineBtnColor, Color.White,
++                    modifier, minHeight = 64.dp, iconSize = 24.dp) { if (!isPocketBlocked()) onDecline() }
++            },
++            second = { modifier ->
++                AdaptiveAnswerPill(Icons.Default.Call, tr("Answer"), answerBtnColor, Color.White,
++                    modifier, minHeight = 64.dp, iconSize = 24.dp) { if (!isPocketBlocked()) onAnswer() }
+             }
+-            Surface(
+-                onClick = { if (!isPocketBlocked()) onAnswer() },
+-                shape = pillShape,
+-                color = answerBtnColor,
+-                shadowElevation = 8.dp,
+-                modifier = Modifier.weight(1f).height(64.dp)
+-            ) {
+-                Row(
+-                    verticalAlignment = Alignment.CenterVertically,
+-                    horizontalArrangement = Arrangement.Center,
+-                    modifier = Modifier.padding(horizontal = 12.dp)
+-                ) {
+-                    Icon(Icons.Default.Call, null, tint = Color.White, modifier = Modifier.size(24.dp))
+-                    Spacer(Modifier.width(8.dp))
+-                    Text(
+-                        tr("Answer"),
+-                        color = Color.White,
+-                        style = MaterialTheme.typography.titleMedium,
+-                        fontWeight = FontWeight.Bold,
+-                        maxLines = 1
+-                    )
+-                }
+-            }
+-        }
++        )
+     }
+ }
+diff --git a/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/screen/CallActivity.kt b/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/screen/CallActivity.kt
+index 929fc16..9e8867d 100644
+--- a/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/screen/CallActivity.kt
++++ b/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/screen/CallActivity.kt
+@@ -52,6 +52,7 @@ import androidx.compose.material.icons.automirrored.filled.PhoneForwarded
+ import androidx.compose.material.icons.filled.*
+ import com.coolappstore.everdialer.by.svhp.view.components.performAppHaptic
+ import com.coolappstore.everdialer.by.svhp.view.components.ClassicSwipeToAnswer
++import com.coolappstore.everdialer.by.svhp.view.components.AdaptiveCallLayoutPolicy
+ import androidx.compose.material3.*
+ import androidx.compose.runtime.*
+ import androidx.compose.ui.Alignment
+@@ -3882,8 +3883,33 @@ fun ExpressiveCallScreen(
+ 
+ // ─── In-Call Dial Pad ──────────────────────────────────────────────────────────
+ 
++// A translated label must never determine the position or width of its neighbours.
++@Composable
++private fun FeatureCallButtonRow(
++    ids: List<String>,
++    modifier: Modifier = Modifier,
++    content: @Composable (String) -> Unit
++) {
++    CompositionLocalProvider(LocalCallButtonGridLabel provides true) {
++        Row(
++            modifier = modifier.fillMaxWidth(),
++            horizontalArrangement = Arrangement.spacedBy(4.dp),
++            verticalAlignment = Alignment.Top
++        ) {
++            ids.forEach { id ->
++                Box(
++                    modifier = Modifier.weight(1f).padding(horizontal = 2.dp),
++                    contentAlignment = Alignment.TopCenter
++                ) {
++                    content(id)
++                }
++            }
++        }
++    }
++}
++
+ /**
+- * Renders the ongoing call's Feature Buttons either as the fixed 3-per-row grid, or — when
++ * Renders the ongoing call's Feature Buttons as a width-aware grid (up to 3 per row), or — when
+  * Freeform is turned on in Settings → Appearance → Caller UI — at the exact custom positions
+  * saved there. Positions are read-only here; editing them happens in the Settings preview.
+  */
+@@ -3897,57 +3923,67 @@ private fun FeatureButtonsLayout(
+     content: @Composable (String) -> Unit
+ ) {
+     if (!freeformEnabled) {
+-        val pages = activeButtonIds.chunked(6)
+-        if (pages.size <= 1) {
+-            activeButtonIds.chunked(3).forEachIndexed { rowIndex, rowIds ->
+-                if (rowIndex > 0) Spacer(modifier = Modifier.height(rowSpacing))
+-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+-                    rowIds.forEach { id -> content(id) }
++        BoxWithConstraints(Modifier.fillMaxWidth()) {
++            val scale = LocalCallButtonElementSize.current
++            val fontScale = LocalDensity.current.fontScale
++            val columns = AdaptiveCallLayoutPolicy.columns(maxWidth.value, scale, fontScale)
++            val pages = activeButtonIds.chunked(columns * 2)
++            if (pages.size <= 1) {
++                Column(Modifier.fillMaxWidth()) {
++                    activeButtonIds.chunked(columns).forEachIndexed { rowIndex, rowIds ->
++                        if (rowIndex > 0) Spacer(modifier = Modifier.height(rowSpacing))
++                        FeatureCallButtonRow(rowIds, content = content)
++                    }
+                 }
+-            }
+-        } else {
+-            val pagerState = rememberPagerState(pageCount = { pages.size })
+-            Column(
+-                modifier = Modifier.fillMaxWidth(),
+-                horizontalAlignment = Alignment.CenterHorizontally
+-            ) {
+-                HorizontalPager(
+-                    state = pagerState,
+-                    modifier = Modifier.fillMaxWidth()
+-                ) { pageIndex ->
+-                    val pageIds = pages[pageIndex]
+-                    val pageRows = pageIds.chunked(3)
+-                    Column(modifier = Modifier.fillMaxWidth()) {
+-                        pageRows.forEachIndexed { rowIndex, rowIds ->
+-                            if (rowIndex > 0) Spacer(modifier = Modifier.height(rowSpacing))
+-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+-                                rowIds.forEach { id -> content(id) }
++            } else {
++                val pagerState = rememberPagerState(pageCount = { pages.size })
++                Column(
++                    modifier = Modifier.fillMaxWidth(),
++                    horizontalAlignment = Alignment.CenterHorizontally
++                ) {
++                    HorizontalPager(
++                        state = pagerState,
++                        modifier = Modifier.fillMaxWidth()
++                    ) { pageIndex ->
++                        val pageIds = pages[pageIndex]
++                        val pageRows = pageIds.chunked(columns)
++                        Column(modifier = Modifier.fillMaxWidth()) {
++                            pageRows.forEachIndexed { rowIndex, rowIds ->
++                                if (rowIndex > 0) Spacer(modifier = Modifier.height(rowSpacing))
++                                FeatureCallButtonRow(rowIds, content = content)
+                             }
+-                        }
+-                        if (pageRows.size < 2 && pages.first().size > 3) {
+-                            Spacer(modifier = Modifier.height(rowSpacing))
+-                            Box(modifier = Modifier.alpha(0f)) {
+-                                content(pages.first().first())
++                            if (pageRows.size < 2 && pages.first().size > columns) {
++                                Spacer(modifier = Modifier.height(rowSpacing))
++                                Spacer(Modifier.height(68.dp * scale))
++                                if (LocalCallButtonShowNames.current) {
++                                    Spacer(Modifier.height(8.dp))
++                                    Text(
++                                        " ",
++                                        style = MaterialTheme.typography.labelMedium,
++                                        minLines = 2,
++                                        maxLines = 2
++                                    )
++                                }
+                             }
+                         }
+                     }
+-                }
+-                Spacer(modifier = Modifier.height(10.dp))
+-                Row(
+-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+-                    verticalAlignment = Alignment.CenterVertically
+-                ) {
+-                    repeat(pages.size) { idx ->
+-                        val isSelected = pagerState.currentPage == idx
+-                        Box(
+-                            modifier = Modifier
+-                                .size(if (isSelected) 8.dp else 6.dp)
+-                                .clip(CircleShape)
+-                                .background(
+-                                    if (isSelected) MaterialTheme.colorScheme.primary
+-                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f)
+-                                )
+-                        )
++                    Spacer(modifier = Modifier.height(10.dp))
++                    Row(
++                        horizontalArrangement = Arrangement.spacedBy(6.dp),
++                        verticalAlignment = Alignment.CenterVertically
++                    ) {
++                        repeat(pages.size) { idx ->
++                            val isSelected = pagerState.currentPage == idx
++                            Box(
++                                modifier = Modifier
++                                    .size(if (isSelected) 8.dp else 6.dp)
++                                    .clip(CircleShape)
++                                    .background(
++                                        if (isSelected) MaterialTheme.colorScheme.primary
++                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f)
++                                    )
++                            )
++                        }
+                     }
+                 }
+             }
+@@ -4328,6 +4364,7 @@ private fun CompactDialPad(
+ // without threading extra parameters through every call site.
+ val LocalCallButtonElementSize = compositionLocalOf { CallButtonPrefs.ELEMENT_SIZE_DEFAULT }
+ val LocalCallButtonShowNames = compositionLocalOf { true }
++private val LocalCallButtonGridLabel = compositionLocalOf { false }
+ val LocalCallIconShape = compositionLocalOf { com.coolappstore.everdialer.by.svhp.view.theme.expressive.IconShapeRegistry.KEY_DEFAULT }
+ val LocalCallIconShapeAnimate = compositionLocalOf { false }
+ 
+@@ -4349,6 +4386,7 @@ fun AnimatedCallButton(
+     val isPressed by interaction.collectIsPressedAsState()
+     val sizeScale = LocalCallButtonElementSize.current
+     val showLabel = LocalCallButtonShowNames.current
++    val gridLabel = LocalCallButtonGridLabel.current
+     val iconShape = LocalCallIconShape.current
+     val iconAnimate = LocalCallIconShapeAnimate.current
+     val btnSize = (68.dp * sizeScale)
+@@ -4405,7 +4443,7 @@ fun AnimatedCallButton(
+                     contentAlignment = Alignment.Center,
+                     modifier = if (shouldAnimate) Modifier.graphicsLayer { rotationZ = -rotationAngleProvider() } else Modifier
+                 ) {
+-                    Icon(icon, null, tint = if (isActive) activeFgColor else fgColor, modifier = Modifier.size(iconSize))
++                    Icon(icon, com.coolappstore.everdialer.by.svhp.controller.util.tr(label), tint = if (isActive) activeFgColor else fgColor, modifier = Modifier.size(iconSize))
+                 }
+             }
+             if (hasDropdown) {
+@@ -4437,8 +4475,10 @@ fun AnimatedCallButton(
+                 style = MaterialTheme.typography.labelMedium,
+                 fontFamily = MaterialTheme.typography.labelMedium.fontFamily,
+                 color = (labelColor ?: fgColor).copy(alpha = if (labelColor != null) labelColor.alpha * 0.7f else 0.7f),
+-                modifier = Modifier.padding(top = 8.dp),
+-                maxLines = 1,
++                modifier = Modifier.padding(top = 8.dp).then(if (gridLabel) Modifier else Modifier.widthIn(max = maxOf(76.dp, btnSize))),
++                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
++                minLines = if (gridLabel) 2 else 1,
++                maxLines = if (gridLabel) 2 else 1,
+                 overflow = TextOverflow.Ellipsis
+             )
+         }
+@@ -4533,8 +4573,8 @@ fun NewSwipeToAnswer(
+     var pillWidthPx by remember { mutableFloatStateOf(0f) }
+     val handleSizePx = with(density) { 72.dp.toPx() }
+     val edgeGapPx    = with(density) { 9.dp.toPx() }
+-    val maxDrag = ((pillWidthPx - handleSizePx) / 2f - edgeGapPx)
+-        .coerceAtLeast(with(density) { 100.dp.toPx() })
++    val maxDrag = AdaptiveCallLayoutPolicy.horizontalTravel(pillWidthPx, handleSizePx, edgeGapPx)
++    val currentMaxDrag by rememberUpdatedState(maxDrag)
+ 
+     // Flash-fill progress for confirmed answer/decline (purely cosmetic, fired AFTER action)
+     val answerFlash  = remember { Animatable(0f) }
+@@ -4599,50 +4639,9 @@ fun NewSwipeToAnswer(
+         horizontalAlignment = Alignment.CenterHorizontally,
+         verticalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 24.dp)
+     ) {
+-        // Centered Quick Action Pills (Message, and optional Mute ringer)
+-        Row(
+-            modifier = Modifier.fillMaxWidth(),
+-            horizontalArrangement = Arrangement.Center,
+-            verticalAlignment = Alignment.CenterVertically
+-        ) {
+-            val pillShape = com.coolappstore.everdialer.by.svhp.view.components.rivoScaledPillShape()
+-            // Message quick-reply pill
+-            Surface(
+-                onClick = onMessage,
+-                shape = pillShape,
+-                color = bgColor,
+-                modifier = Modifier.height(45.dp).width(if (showMuteButton) 130.dp else 140.dp)
+-            ) {
+-                Row(
+-                    verticalAlignment = Alignment.CenterVertically,
+-                    horizontalArrangement = Arrangement.Center
+-                ) {
+-                    Icon(Icons.Default.ChatBubble, null, tint = labelColor, modifier = Modifier.size(18.dp))
+-                    Spacer(Modifier.width(8.dp))
+-                    Text(com.coolappstore.everdialer.by.svhp.controller.util.tr("Message"), color = labelColor, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+-                }
+-            }
+-
+-            if (showMuteButton) {
+-                Spacer(Modifier.width(16.dp))
+-                // Mute ringer pill
+-                Surface(
+-                    onClick = onMute,
+-                    shape = pillShape,
+-                    color = bgColor,
+-                    modifier = Modifier.height(45.dp).width(130.dp)
+-                ) {
+-                    Row(
+-                        verticalAlignment = Alignment.CenterVertically,
+-                        horizontalArrangement = Arrangement.Center
+-                    ) {
+-                        Icon(Icons.Default.VolumeOff, null, tint = labelColor, modifier = Modifier.size(18.dp))
+-                        Spacer(Modifier.width(8.dp))
+-                        Text(com.coolappstore.everdialer.by.svhp.controller.util.tr("Mute"), color = labelColor, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+-                    }
+-                }
+-            }
+-        }
++        com.coolappstore.everdialer.by.svhp.view.components.AdaptiveQuickPillsRow(
++            onMessage, onMute, showMuteButton, labelColor, bgColor
++        )
+ 
+         // Swipe pill, with its recurring hint pulse layered above the solid background
+         // but below the labels/handle, so it's actually visible on top of the pill.
+@@ -4699,11 +4698,24 @@ fun NewSwipeToAnswer(
+             // Decline / Answer labels
+             val labelFade = (1f - maxOf(answerFlash.value, declineFlash.value) * 1.8f).coerceIn(0f, 1f) * pillRevealAlpha
+             Row(
+-                modifier = Modifier.fillMaxWidth().padding(horizontal = 40.dp).alpha(labelFade),
+-                horizontalArrangement = Arrangement.SpaceBetween
++                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp).alpha(labelFade),
++                verticalAlignment = Alignment.CenterVertically
+             ) {
+-                Text(com.coolappstore.everdialer.by.svhp.controller.util.tr("Decline"), color = labelColor, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+-                Text(com.coolappstore.everdialer.by.svhp.controller.util.tr("Answer"),  color = labelColor, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
++                Text(
++                    com.coolappstore.everdialer.by.svhp.controller.util.tr("Decline"),
++                    modifier = Modifier.weight(1f), color = labelColor,
++                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
++                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
++                    maxLines = 2, overflow = TextOverflow.Ellipsis
++                )
++                Spacer(Modifier.width(80.dp))
++                Text(
++                    com.coolappstore.everdialer.by.svhp.controller.util.tr("Answer"),
++                    modifier = Modifier.weight(1f), color = labelColor,
++                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
++                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
++                    maxLines = 2, overflow = TextOverflow.Ellipsis
++                )
+             }
+ 
+             // Draggable handle — the pill itself stays a fixed neutral color while
+@@ -4738,13 +4750,13 @@ fun NewSwipeToAnswer(
+                                 coroutineScope.launch {
+                                     val directedX = offsetX.value * dragDirection
+                                     when {
+-                                        directedX >= maxDrag * 0.88f -> {
++                                        currentMaxDrag > 0f && directedX >= currentMaxDrag * 0.88f -> {
+                                             // Animate fill then fire action
+                                             launch { answerFlash.animateTo(1f, tween(260, easing = FastOutSlowInEasing)) }
+                                             kotlinx.coroutines.delay(180)
+                                             onAnswer()
+                                         }
+-                                        directedX <= -maxDrag * 0.88f -> {
++                                        currentMaxDrag > 0f && directedX <= -currentMaxDrag * 0.88f -> {
+                                             launch { declineFlash.animateTo(1f, tween(260, easing = FastOutSlowInEasing)) }
+                                             kotlinx.coroutines.delay(180)
+                                             onDecline()
+@@ -4760,7 +4772,7 @@ fun NewSwipeToAnswer(
+                                 if (!isPocketBlocked()) {
+                                     change.consume()
+                                     coroutineScope.launch {
+-                                        offsetX.snapTo((offsetX.value + dragAmount).coerceIn(-maxDrag, maxDrag))
++                                        offsetX.snapTo((offsetX.value + dragAmount).coerceIn(-currentMaxDrag, currentMaxDrag))
+                                     }
+                                 } else {
+                                     change.consume()
+@@ -5027,6 +5039,7 @@ private fun MaterialYouCallActionButton(
+     containerColor: Color,
+     contentColor: Color,
+     shape: androidx.compose.ui.graphics.Shape = com.coolappstore.everdialer.by.svhp.view.components.rivoScaledShape(24f),
++    modifier: Modifier = Modifier,
+     onClick: () -> Unit
+ ) {
+     val interactionSource = remember { MutableInteractionSource() }
+@@ -5039,7 +5052,7 @@ private fun MaterialYouCallActionButton(
+ 
+     Column(
+         horizontalAlignment = Alignment.CenterHorizontally,
+-        modifier = Modifier
++        modifier = modifier
+             .graphicsLayer {
+                 scaleX = scale
+                 scaleY = scale
+@@ -5073,7 +5086,10 @@ private fun MaterialYouCallActionButton(
+             style = MaterialTheme.typography.labelMedium,
+             fontWeight = FontWeight.SemiBold,
+             color = MaterialTheme.colorScheme.onSurface,
+-            maxLines = 1
++            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
++            minLines = 2,
++            maxLines = 3,
++            overflow = TextOverflow.Ellipsis
+         )
+     }
+ }
+@@ -5213,49 +5229,65 @@ fun CallWaitingCard(
+ 
+                 // Action buttons: 3 options with Material You dynamic color scheme & expressive squircle shapes
+                 val callWaitingBtnShape = com.coolappstore.everdialer.by.svhp.view.components.rivoScaledShape(24f)
+-                Row(
+-                    modifier = Modifier.fillMaxWidth(),
+-                    horizontalArrangement = Arrangement.SpaceEvenly,
+-                    verticalAlignment = Alignment.CenterVertically
+-                ) {
+-                    // 1. Decline (Error / Red)
+-                    MaterialYouCallActionButton(
+-                        icon = Icons.Default.CallEnd,
+-                        label = "Decline",
+-                        containerColor = MaterialTheme.colorScheme.error,
+-                        contentColor = MaterialTheme.colorScheme.onError,
+-                        shape = callWaitingBtnShape,
+-                        onClick = {
+-                            performAppHaptic(context, "light")
+-                            onDecline()
+-                        }
+-                    )
++                BoxWithConstraints(Modifier.fillMaxWidth()) {
++                    val stack = AdaptiveCallLayoutPolicy.shouldStack(maxWidth.value, LocalDensity.current.fontScale, 252f)
++                    @Composable
++                    fun Actions(itemModifier: Modifier) {
++                        // 1. Decline (Error / Red)
++                        MaterialYouCallActionButton(
++                            icon = Icons.Default.CallEnd,
++                            label = "Decline",
++                            containerColor = MaterialTheme.colorScheme.error,
++                            contentColor = MaterialTheme.colorScheme.onError,
++                            shape = callWaitingBtnShape,
++                            modifier = itemModifier,
++                            onClick = {
++                                performAppHaptic(context, "light")
++                                onDecline()
++                            }
++                        )
+ 
+-                    // 2. End & Answer (Tertiary Container / Dynamic Accent)
+-                    MaterialYouCallActionButton(
+-                        icon = Icons.AutoMirrored.Filled.PhoneForwarded,
+-                        label = "End & Answer",
+-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+-                        shape = callWaitingBtnShape,
+-                        onClick = {
+-                            performAppHaptic(context, "light")
+-                            onEndAndAnswer()
+-                        }
+-                    )
++                        // 2. End & Answer (Tertiary Container / Dynamic Accent)
++                        MaterialYouCallActionButton(
++                            icon = Icons.AutoMirrored.Filled.PhoneForwarded,
++                            label = "End & Answer",
++                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
++                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
++                            shape = callWaitingBtnShape,
++                            modifier = itemModifier,
++                            onClick = {
++                                performAppHaptic(context, "light")
++                                onEndAndAnswer()
++                            }
++                        )
+ 
+-                    // 3. Hold & Answer (Primary / Dynamic Green / Hero)
+-                    MaterialYouCallActionButton(
+-                        icon = Icons.Default.Call,
+-                        label = "Hold & Answer",
+-                        containerColor = MaterialTheme.colorScheme.primary,
+-                        contentColor = MaterialTheme.colorScheme.onPrimary,
+-                        shape = callWaitingBtnShape,
+-                        onClick = {
+-                            performAppHaptic(context, "light")
+-                            onHoldAndAnswer()
++                        // 3. Hold & Answer (Primary / Dynamic Green / Hero)
++                        MaterialYouCallActionButton(
++                            icon = Icons.Default.Call,
++                            label = "Hold & Answer",
++                            containerColor = MaterialTheme.colorScheme.primary,
++                            contentColor = MaterialTheme.colorScheme.onPrimary,
++                            shape = callWaitingBtnShape,
++                            modifier = itemModifier,
++                            onClick = {
++                                performAppHaptic(context, "light")
++                                onHoldAndAnswer()
++                            }
++                        )
++                    }
++                    if (stack) {
++                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
++                            Actions(Modifier.fillMaxWidth())
+                         }
+-                    )
++                    } else {
++                        Row(
++                            Modifier.fillMaxWidth(),
++                            horizontalArrangement = Arrangement.spacedBy(4.dp),
++                            verticalAlignment = Alignment.Top
++                        ) {
++                            Actions(Modifier.weight(1f))
++                        }
++                    }
+                 }
+             }
+         }
+diff --git a/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/screen/settings/ActionButtonsSettingsScreen.kt b/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/screen/settings/ActionButtonsSettingsScreen.kt
+index 41e1f21..eb6170b 100644
+--- a/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/screen/settings/ActionButtonsSettingsScreen.kt
++++ b/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/screen/settings/ActionButtonsSettingsScreen.kt
+@@ -668,7 +668,7 @@ private fun FeatureButtonsPreview(
+                             Column(modifier = Modifier.fillMaxWidth()) {
+                                 pageRows.forEachIndexed { rowIndex, rowIds ->
+                                     if (rowIndex > 0) Spacer(Modifier.height(rowSpacing))
+-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
++                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Top) {
+                                         rowIds.forEach { id ->
+                                             val spec = CallButtonPrefs.specFor(id) ?: return@forEach
+                                             val isSelected = selectedId == id
+@@ -677,7 +677,7 @@ private fun FeatureButtonsPreview(
+                                             Column(
+                                                 horizontalAlignment = Alignment.CenterHorizontally,
+                                                 modifier = Modifier
+-                                                    .width((44.dp * elementSize + 18.dp).coerceAtLeast(64.dp))
++                                                    .weight(1f)
+                                                     .zIndex(if (isDragging) 10f else 0f)
+                                                     .onGloballyPositioned { coords ->
+                                                         if (!isDragging) {
+@@ -780,11 +780,14 @@ private fun FeatureButtonsPreview(
+                                                 }
+                                                 if (showNamesEnabled) {
+                                                     Text(
+-                                                        spec.label,
++                                                        com.coolappstore.everdialer.by.svhp.controller.util.tr(spec.label),
+                                                         style = MaterialTheme.typography.labelSmall,
+                                                         color = if (isSelected || isDragging) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.85f),
+                                                         fontWeight = if (isSelected || isDragging) FontWeight.Bold else FontWeight.Normal,
+-                                                        maxLines = 1,
++                                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
++                                                        minLines = 2,
++                                                        maxLines = 2,
++                                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                                         modifier = Modifier.padding(top = 4.dp)
+                                                     )
+                                                 }
+@@ -794,7 +797,11 @@ private fun FeatureButtonsPreview(
+                                 }
+                                 if (pageRows.size < 2 && pages.size > 1 && pages.first().size > 3) {
+                                     Spacer(Modifier.height(rowSpacing))
+-                                    Spacer(Modifier.height(44.dp * elementSize + if (showNamesEnabled) 20.dp else 0.dp))
++                                    Spacer(Modifier.height(44.dp * elementSize))
++                                    if (showNamesEnabled) {
++                                        Spacer(Modifier.height(4.dp))
++                                        Text(" ", style = MaterialTheme.typography.labelSmall, minLines = 2, maxLines = 2)
++                                    }
+                                 }
+                             }
+                         }
+@@ -981,7 +988,7 @@ private fun FreeformButtonsArea(
+                     }
+                     if (showNamesEnabled) {
+                         Text(
+-                            spec.label,
++                            com.coolappstore.everdialer.by.svhp.controller.util.tr(spec.label),
+                             style = MaterialTheme.typography.labelSmall,
+                             color = Color.White.copy(alpha = 0.85f),
+                             maxLines = 1,
+diff --git a/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/screen/settings/CustomBackgroundPickerScreen.kt b/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/screen/settings/CustomBackgroundPickerScreen.kt
+index 6a36ef3..826e348 100644
+--- a/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/screen/settings/CustomBackgroundPickerScreen.kt
++++ b/app/src/main/java/com/coolappstore/everdialer/by/svhp/view/screen/settings/CustomBackgroundPickerScreen.kt
+@@ -1468,12 +1468,13 @@ fun CustomBackgroundPickerScreen(
+                                                     previewButtonIds.chunked(3).forEach { rowIds ->
+                                                         Row(
+                                                             modifier = Modifier.fillMaxWidth(),
+-                                                            horizontalArrangement = Arrangement.SpaceEvenly
++                                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
++                                                            verticalAlignment = Alignment.Top
+                                                         ) {
+                                                             rowIds.forEach { id ->
+                                                                 val spec = CallButtonPrefs.specFor(id)
+                                                                 if (spec != null) {
+-                                                                    MiniOngoingButton(spec.icon, spec.label, btnBg, btnFg, effectiveSubtleColor)
++                                                                    MiniOngoingButton(spec.icon, spec.label, btnBg, btnFg, effectiveSubtleColor, Modifier.weight(1f))
+                                                                 }
+                                                             }
+                                                         }
+@@ -2938,9 +2939,10 @@ private fun MiniOngoingButton(
+     label: String,
+     containerColor: Color,
+     iconColor: Color,
+-    labelColor: Color
++    labelColor: Color,
++    modifier: Modifier = Modifier.widthIn(max = 56.dp)
+ ) {
+-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
++    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+         Surface(
+             shape = CircleShape,
+             color = containerColor,
+@@ -2955,7 +2957,10 @@ private fun MiniOngoingButton(
+         Text(
+             com.coolappstore.everdialer.by.svhp.controller.util.tr(label),
+             style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
+-            color = labelColor
++            color = labelColor,
++            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
++            minLines = 2, maxLines = 2,
++            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+         )
+     }
+ }
+diff --git a/app/src/test/java/com/coolappstore/everdialer/by/svhp/view/components/AdaptiveCallLayoutPolicyTest.kt b/app/src/test/java/com/coolappstore/everdialer/by/svhp/view/components/AdaptiveCallLayoutPolicyTest.kt
+new file mode 100644
+index 0000000..d3c33b3
+--- /dev/null
++++ b/app/src/test/java/com/coolappstore/everdialer/by/svhp/view/components/AdaptiveCallLayoutPolicyTest.kt
+@@ -0,0 +1,41 @@
++package com.coolappstore.everdialer.by.svhp.view.components
++
++import org.junit.Assert.*
++import org.junit.Test
++
++class AdaptiveCallLayoutPolicyTest {
++    @Test fun normalPortraitUsesThreeColumns() {
++        assertEquals(3, AdaptiveCallLayoutPolicy.columns(353f, 1f, 1f))
++        assertEquals(3, AdaptiveCallLayoutPolicy.columns(320f, 1f, 1f))
++    }
++
++    @Test fun narrowWindowAndLargeTextUseFewerColumns() {
++        assertEquals(2, AdaptiveCallLayoutPolicy.columns(240f, 1f, 1f))
++        assertEquals(2, AdaptiveCallLayoutPolicy.columns(353f, 1.5f, 1.6f))
++        assertEquals(1, AdaptiveCallLayoutPolicy.columns(240f, 1f, 2f))
++        assertEquals(1, AdaptiveCallLayoutPolicy.columns(0f, 1f, 1f))
++    }
++
++    @Test fun everyPagedButtonRemainsReachableInOrder() {
++        val ids = (1..11).toList()
++        for (columns in 1..3) {
++            assertEquals(ids, ids.chunked(columns * 2).flatMap { page ->
++                page.chunked(columns).flatten()
++            })
++        }
++    }
++
++    @Test fun quickActionsStackWhenTheirWidthOrFontRequiresIt() {
++        assertFalse(AdaptiveCallLayoutPolicy.shouldStack(320f, 1f, 256f))
++        assertTrue(AdaptiveCallLayoutPolicy.shouldStack(240f, 1f, 256f))
++        assertTrue(AdaptiveCallLayoutPolicy.shouldStack(353f, 1.5f, 256f))
++        assertFalse(AdaptiveCallLayoutPolicy.shouldStack(512f, 2f, 256f))
++    }
++
++    @Test fun shortTracksNeverTriggerWithNegativeOrZeroTravel() {
++        assertEquals(0f, AdaptiveCallLayoutPolicy.horizontalTravel(60f, 72f, 9f), 0.001f)
++        assertEquals(0f, AdaptiveCallLayoutPolicy.horizontalTravel(90f, 72f, 9f), 0.001f)
++        assertEquals(83f, AdaptiveCallLayoutPolicy.horizontalTravel(256f, 72f, 9f), 0.001f)
++        assertEquals(116f, AdaptiveCallLayoutPolicy.horizontalTravel(322f, 72f, 9f), 0.001f)
++    }
++}

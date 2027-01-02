@@ -1,4 +1,4 @@
-name: Build upstream releases without popups
+name: Build upstream releases with fork fixes
 
 on:
   schedule:
@@ -77,12 +77,14 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             'platforms;android-36' 'build-tools;36.0.0'
       - name: Verify the patch on the exact upstream release
-        run: python3 automation/test_patch.py --source upstream
-      - name: Remove only the two automatic promotional screens
+        run: |
+          python3 automation/test_release.py
+          python3 automation/test_patch.py --source upstream
+      - name: Apply reviewed popup and adaptive layout patches
         run: python3 automation/releases.py prepare --source upstream --output out
-      - name: Build with the original upstream release configuration
+      - name: Build and test the signed Github release
         working-directory: upstream
-        run: bash ./gradlew --no-daemon :app:assembleGithubRelease
+        run: bash ./gradlew --no-daemon :app:testGithubReleaseUnitTest :app:assembleGithubRelease
       - name: Verify the signed APK and package the exact modified source
         run: python3 automation/releases.py package --source upstream --output out
       - name: Transfer the completed build to the publishing job

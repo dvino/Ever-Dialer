@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Build official Ever Dialer releases with only the requested popup patch.
+"""Build official Ever Dialer releases with the no-popup and adaptive calling UI patches.
 
 No third-party Python packages or extra GitHub secrets are required. The build
-uses upstream's Gradle files, version metadata and signing configuration intact.
+keeps upstream's signing configuration and application ID; adaptive builds carry a monotonic fork versionCode.
 Only the isolated publish job receives a token with contents:write permission.
 """
 
@@ -24,6 +24,19 @@ UPSTREAM = "hari161008/Ever-Dialer"
 BASELINE = "v16.0.0"
 MAIN_ACTIVITY = "app/src/main/java/com/coolappstore/everdialer/by/svhp/MainActivity.kt"
 MARKER = "ever-dialer-no-popups"
+APPLICATION_ID = "com.coolappstore.everdialer.by.svhp"
+SIGNER_SHA256 = "07beade514a0431263965d14dfb450f7f8034b920c3eddbf4911f79acf49b18c"
+LAYOUT_FILES = [
+    "app/src/main/java/com/coolappstore/everdialer/by/svhp/controller/FloatingCallService.kt",
+    "app/src/main/java/com/coolappstore/everdialer/by/svhp/view/screen/settings/ActionButtonsSettingsScreen.kt",
+    "app/src/main/java/com/coolappstore/everdialer/by/svhp/view/screen/settings/CustomBackgroundPickerScreen.kt",
+    "app/src/main/java/com/coolappstore/everdialer/by/svhp/view/components/AdaptiveCallLayoutPolicy.kt",
+    "app/src/test/java/com/coolappstore/everdialer/by/svhp/view/components/AdaptiveCallLayoutPolicyTest.kt",
+    "app/src/main/java/com/coolappstore/everdialer/by/svhp/view/components/ClassicSwipeToAnswer.kt",
+    "app/src/main/java/com/coolappstore/everdialer/by/svhp/view/components/ExtraAnswerStyles.kt",
+    "app/src/main/java/com/coolappstore/everdialer/by/svhp/view/screen/CallActivity.kt",
+]
+GRADLE_FILE = "app/build.gradle"
 # The author published APK 16.0.0 (versionCode 19) while leaving its tag on
 # 15.0.0. Select the corresponding immutable upstream source; never rewrite
 # Android version metadata. No moving branch is used for automatic builds.
@@ -85,7 +98,67 @@ def tag_name(tag):
         fail(f"Unsupported upstream tag spelling: {tag!r}")
     if ".." in tag or tag.endswith((".", ".lock")):
         fail("Unsafe upstream tag")
-    return "no-popups-" + tag
+    return "no-popups-" + tag + (".1-adaptive" if tag == "v18.0.0" else "")
+
+
+def adaptive(tag):
+    version = re.fullmatch(r"[vV]?(\d+)(?:\.\d+){1,3}", tag)
+    return bool(version and int(version[1]) >= 18)
+
+
+def changed_files(plan):
+    return sorted([MAIN_ACTIVITY] + (LAYOUT_FILES + [GRADLE_FILE] if adaptive(plan["upstream_tag"]) else []))
+
+
+def release_version(plan, upstream_name, upstream_code):
+    if not adaptive(plan["upstream_tag"]):
+        return upstream_name, upstream_code
+    name = upstream_name + (".1" if plan["upstream_tag"] == "v18.0.0" else "")
+    return name, max(upstream_code + 1, plan["previous_version_code"] + 1)
+
+
+def latest_version_code(repo):
+    last = api(f"/repos/{repo}/releases/latest")
+    asset = next((a for a in last.get("assets", []) if a.get("name") == "provenance.json"), None)
+    if not asset:
+        fail("No provenance for the previously published APK; cannot guarantee a monotonic update")
+    # Read the public release asset from this fork, never a caller-provided URL.
+    url = f"https://github.com/{repo}/releases/download/{quote(last['tag_name'], safe='')}/provenance.json"
+    with urlopen(Request(url, headers={"User-Agent": MARKER}), timeout=60) as response:
+        previous = json.load(response)
+    if previous.get("application_id") != APPLICATION_ID:
+        fail("The latest release provenance has a different application ID")
+    certs = re.findall(r"certificate SHA-256 digest: ([0-9a-f]+)", previous.get("signature_verification", ""))
+    if certs != [SIGNER_SHA256]:
+        fail("The latest release provenance has a different signing certificate")
+    code = previous.get("version_code")
+    if type(code) is not int or code < 1:
+        fail("Invalid previous versionCode")
+    return code
+
+
+def apply_adaptive(source, plan, upstream_name, upstream_code):
+    patch = Path(__file__).with_name("adaptive-layout.patch").resolve()
+    # Do not silently drop layout fixes when upstream edits these screens.
+    git(source, "apply", "--check", str(patch))
+    git(source, "apply", str(patch))
+    git(source, "add", "-N", "--", *LAYOUT_FILES)
+    name, code = release_version(plan, upstream_name, upstream_code)
+    path = source / GRADLE_FILE
+    text = path.read_text(encoding="utf-8")
+    # Only the defaultConfig version metadata is replaced. Play-flavor overrides,
+    # package names, permissions and the signing configuration are untouched.
+    match = re.search(r"\bdefaultConfig\s*\{([^{}]+)\}", text, re.S)
+    if not match:
+        fail("Unexpected defaultConfig format")
+    part, n = re.subn(r"(\bversionCode\s*(?:=\s*)?)" + str(upstream_code) + r"\b",
+                      lambda m: m[1]+str(code), match[1])
+    part, m = re.subn(r'(\bversionName\s*(?:=\s*)?["\'])' + re.escape(upstream_name) + r'(["\'])',
+                      lambda x: x[1]+name+x[2], part)
+    if (n, m) != (1, 1):
+        fail("Unexpected upstream version declaration")
+    path.write_text(text[:match.start(1)] + part + text[match.end(1):], encoding="utf-8")
+    return name, code
 
 
 def marker(plan):
@@ -155,6 +228,8 @@ def plan_release():
             candidate["official_apk_sha256"] = override["official_apk_sha256"]
         if not re.fullmatch(r"[0-9a-f]{40}", candidate["source_sha"]):
             fail("GitHub did not return an immutable source commit SHA")
+        if adaptive(candidate["upstream_tag"]):
+            candidate["previous_version_code"] = latest_version_code(repo)
         chosen = candidate
         break
     output = os.environ.get("GITHUB_OUTPUT")
@@ -173,6 +248,8 @@ def read_plan():
         fail("Release plan tag is invalid")
     if not re.fullmatch(r"[0-9a-f]{40}", plan.get("source_sha", "")):
         fail("Release plan source commit is invalid")
+    if adaptive(plan["upstream_tag"]) and (type(plan.get("previous_version_code")) is not int or plan["previous_version_code"] < 1):
+        fail("Adaptive build requires the previous published versionCode")
     return plan
 
 
@@ -215,21 +292,26 @@ def prepare(source, output):
         fail("Checkout does not match the resolved upstream release commit")
     if git(source, "status", "--porcelain"):
         fail("Upstream checkout must be clean before patching")
-    version_name, version_code = source_version(source, plan)
+    upstream_name, upstream_code = source_version(source, plan)
+    version_name, version_code = upstream_name, upstream_code
     subprocess.run([sys.executable, str(Path(__file__).with_name("patch.py")), "--source", str(source)], check=True)
+    if adaptive(plan["upstream_tag"]):
+        version_name, version_code = apply_adaptive(source, plan, upstream_name, upstream_code)
     git(source, "diff", "--check")
-    if git(source, "diff", "--name-only").splitlines() != [MAIN_ACTIVITY]:
-        fail("The patch must modify only MainActivity.kt")
-    patch = subprocess.check_output(["git", "-C", str(source), "diff", "--binary", "--", MAIN_ACTIVITY])
+    expected = changed_files(plan)
+    if sorted(git(source, "diff", "--name-only").splitlines()) != expected:
+        fail("Unexpected source change outside the reviewed patch allowlist")
+    patch = subprocess.check_output(["git", "-C", str(source), "diff", "--binary", "--", *expected])
     (output / "source.diff").write_bytes(patch)
     env = os.environ.copy()
     env.update({"GIT_AUTHOR_NAME": "Ever Dialer popup patch", "GIT_COMMITTER_NAME": "Ever Dialer popup patch",
                 "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
                 "GIT_COMMITTER_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
                 "GIT_AUTHOR_DATE": plan["published_at"], "GIT_COMMITTER_DATE": plan["published_at"]})
-    git(source, "add", "--", MAIN_ACTIVITY)
+    git(source, "add", "--", *expected)
     git(source, "-c", "commit.gpgsign=false", "commit", "-m",
-        "Remove automatic donation and subscription screens\n\nUpstream release: " + plan["upstream_tag"], env=env)
+        ("Remove promotional screens and improve adaptive call layouts" if adaptive(plan["upstream_tag"]) else
+         "Remove automatic donation and subscription screens") + "\n\nUpstream release: " + plan["upstream_tag"], env=env)
     patched_sha = git(source, "rev-parse", "HEAD")
     git(source, "tag", plan["fork_tag"], patched_sha)
     git(source, "bundle", "create", str(output / "source.bundle"), "refs/tags/" + plan["fork_tag"])
@@ -238,7 +320,9 @@ def prepare(source, output):
     provenance = dict(plan, patched_sha=patched_sha, automation_sha=os.environ.get("GITHUB_SHA", ""),
                       source_version_name=version_name, source_version_code=version_code,
                       source_bundle_sha256=digest(output / "source.bundle"),
-                      changed_files=[MAIN_ACTIVITY], application_config="Unmodified upstream configuration")
+                      upstream_version_name=upstream_name, upstream_version_code=upstream_code,
+                      changed_files=expected, application_config=("Only fork version metadata changed; package/signing preserved"
+                          if adaptive(plan["upstream_tag"]) else "Unmodified upstream configuration"))
     (output / "provenance.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
 
 
@@ -257,13 +341,19 @@ def package(source, output):
         fail("Expected one universal Github release APK; inspect the upstream output format")
     element = elements[0]
     if element["versionName"] != provenance["source_version_name"] or element["versionCode"] != provenance["source_version_code"]:
-        fail("The APK version does not match the unchanged upstream source configuration")
+        fail("The APK version does not match the reviewed source configuration")
     filename = element["outputFile"]
     if Path(filename).name != filename or not filename.endswith(".apk"):
         fail("Invalid APK name in Android output metadata")
     apk = apk_dir / filename
     apksigner = Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0/apksigner"
     verification = command([str(apksigner), "verify", "--verbose", "--print-certs", str(apk)])
+    if metadata.get("applicationId") != APPLICATION_ID:
+        fail("Unexpected application ID")
+    if re.findall(r"certificate SHA-256 digest: ([0-9a-f]+)", verification) != [SIGNER_SHA256]:
+        fail("APK signature does not match the previously published channel")
+    if adaptive(plan["upstream_tag"]) and element["versionCode"] <= plan["previous_version_code"]:
+        fail("APK versionCode did not increase")
     shutil.copy2(apk, output / apk_name(plan))
     provenance.update({"application_id": metadata["applicationId"],
                        "version_name": element["versionName"], "version_code": element["versionCode"],
@@ -274,15 +364,21 @@ def package(source, output):
     notes = (
         f"{marker(plan)}\n\n"
         f"Сборка официального релиза [{plan['upstream_tag']}]({plan['upstream_url']}).\n\n"
-        "Изменены только два автоматических экрана: пожертвование с отсчётом и предложение "
-        "подписаться на группы/каналы. Разрешения для звонков и остальное поведение сохранены.\n\n"
-        f"Версия внутри APK (из исходников автора): **{element['versionName']}**, "
-        f"versionCode **{element['versionCode']}**. Номер тега автора может отличаться от версии внутри APK.\n\n"
-        "Идентификатор приложения, подпись, настройки сборки и встроенная проверка обновлений "
-        "оставлены как у автора. Проверка обновлений в приложении по-прежнему ведёт на оригинальный репозиторий; "
-        "APK с этими правками скачивается из Releases этого форка.\n\n"
+        "Убраны автоматические экраны пожертвований и подписки.\n\n"
+        + ("Адаптивная вёрстка звонков:\n"
+           "- равные ячейки, перенос подписей и число колонок по доступной ширине и размеру шрифта;\n"
+           "- общие адаптивные кнопки входящего звонка, в том числе при крупном шрифте;\n"
+           "- экран второго звонка, плавающее окно и подписи ползунков учитывают доступное место;\n"
+           "- предпросмотр настроек использует равные ячейки и перенос подписей;\n"
+           "- порядок, видимость и свободная расстановка кнопок сохраняются.\n\n"
+           if adaptive(plan["upstream_tag"]) else "")
+        + f"Версия APK: **{element['versionName']}**, versionCode **{element['versionCode']}**. "
+        + ("Версия форка увеличена для штатного обновления через Obtainium без удаления приложения.\n\n"
+           if adaptive(plan["upstream_tag"]) else "\n\n")
+        + "Идентификатор приложения и подпись сохранены. Разрешения и возможность встроенной проверки обновлений не изменены. "
+        "APK с правками скачивается из Releases этого форка.\n\n"
         f"Коммит официального тега: `{plan['tag_sha']}`. Исходный коммит сборки: `{plan['source_sha']}`. "
-        f"Коммит с двумя правками: `{provenance['patched_sha']}`.\n\n"
+        f"Коммит с правками: `{provenance['patched_sha']}`.\n\n"
         "К релизу приложены точные изменённые исходники, diff, сведения о сборке и SHA256SUMS. "
         "Автоматические архивы Source code также соответствуют коммиту с правками.\n"
     )
@@ -335,8 +431,10 @@ def publish(output):
     git(bare, "fetch", str(output / "source.bundle"), ref + ":" + ref)
     if git(bare, "rev-parse", ref) != provenance["patched_sha"]:
         fail("The source bundle does not match the built commit")
-    if git(bare, "diff", "--name-only", plan["source_sha"], ref).splitlines() != [MAIN_ACTIVITY]:
-        fail("The published source must differ from upstream only in MainActivity.kt")
+    if sorted(git(bare, "diff", "--name-only", plan["source_sha"], ref).splitlines()) != changed_files(plan):
+        fail("Published source differs outside the reviewed patch allowlist")
+    if adaptive(plan["upstream_tag"]) and provenance["version_code"] <= latest_version_code(repo):
+        fail("A newer or same-code release was published while building; rerun discovery")
     env = os.environ.copy()
     credential = base64.b64encode(("x-access-token:" + os.environ["GH_TOKEN"]).encode()).decode()
     env.update({"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
@@ -353,7 +451,8 @@ def publish(output):
     else:
         release = api(f"/repos/{repo}/releases", "POST", {
             "tag_name": plan["fork_tag"], "target_commitish": provenance["patched_sha"],
-            "name": f"Ever Dialer {plan['upstream_tag']} — без всплывающих страниц",
+            "name": (f"Ever Dialer {provenance['version_name']} — адаптивная вёрстка, без всплывающих страниц"
+                     if adaptive(plan["upstream_tag"]) else f"Ever Dialer {plan['upstream_tag']} — без всплывающих страниц"),
             "body": notes, "draft": True, "prerelease": False,
         })
     assets = {asset["name"]: asset for asset in release.get("assets", [])}
@@ -370,7 +469,7 @@ def publish(output):
             fail("The release asset was not uploaded completely: " + name)
         if uploaded.get("digest") and uploaded["digest"] != expected_digest:
             fail("GitHub release asset digest does not match: " + name)
-    published = api(f"/repos/{repo}/releases/{release['id']}", "PATCH", {"draft": False, "make_latest": "legacy"})
+    published = api(f"/repos/{repo}/releases/{release['id']}", "PATCH", {"draft": False, "make_latest": "true" if adaptive(plan["upstream_tag"]) else "legacy"})
     if not release_complete(published, plan):
         fail("Release publication did not complete")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
